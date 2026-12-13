@@ -21,12 +21,14 @@ h1{margin:0;font-style:italic;font-weight:800;font-size:3rem;line-height:1.1;whi
 #fill{height:100%;width:0;background-color:#fff;
 background-image:-webkit-linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%),-webkit-linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%);
 background-size:1.2rem 1.2rem;background-position:0 0,.6rem .6rem}
+#som{display:none;position:absolute;right:3%;top:1rem;z-index:5;background:#ffd400;color:#101216;padding:.4rem .8rem;font-size:1.2rem}
 </style>
 </head>
 <body>
 <div id="top"><h1 id="name">Stock Car Pro Series</h1><div id="info">Alinhando o grid</div></div>
 <div id="frame"><img class="foto" id="img" src="fundo.jpg" alt=""><div id="flash"></div><div id="cap"></div></div>
 <div id="bottom"><span id="pct"></span><div id="status">Conectando ao servidor</div><div id="bar"><div id="fill"></div></div><div id="file"></div></div>
+<div id="som"></div>
 <audio id="music" src="musica.ogg" loop preload="auto"></audio>
 <script>
 // AJUSTE AQUI
@@ -98,7 +100,18 @@ function progress(){
   $('fill').style.width=p+'%';
   $('pct').innerHTML=p+'%';
 }
-function play(){var r=music.play(); if(r && r['catch']) r['catch'](function(){});}
+function aviso(msg){$('som').textContent=msg; $('som').style.display=msg?'block':'none';}
+function semArquivo(){aviso('Não consegui abrir musica.ogg. Confira o nome e o formato do arquivo.');}
+function play(){
+  if(music.error) return semArquivo();
+  var r=music.play();
+  if(r && r.then) r.then(null,function(){
+    if(music.error) semArquivo(); else aviso('Clique para ativar o som');
+  });
+}
+music.onerror=semArquivo;
+music.onplaying=function(){aviso('');};
+document.onclick=play;
 
 // Funções chamadas pelo Garry's Mod
 function GameDetails(server,url,map,maxplayers,steamid,gamemode,volume){
