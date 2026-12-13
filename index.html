@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Carregando</title>
+<link href="https://fonts.googleapis.com/css?family=Barlow+Condensed:600,800italic" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-weight:600}
+#frame{position:absolute;overflow:hidden;background:#000}
+.foto{position:absolute;left:0;top:0;width:100%;height:100%;-webkit-transform-origin:0 0;transform-origin:0 0}
+#flash{position:absolute;left:0;top:0;width:100%;height:100%;background:#fff;opacity:0}
+#cap{position:absolute;left:0;bottom:6%;background:#ffd400;color:#101216;font:italic 800 2rem 'Barlow Condensed','Arial Narrow',sans-serif;padding:.2rem 1.5rem .2rem 1rem;-webkit-transition:-webkit-transform .35s;transition:transform .35s}
+#top,#bottom{position:absolute;left:3%;right:3%;font-size:1.1rem}
+#top{top:1rem}
+#bottom{bottom:1rem}
+h1{margin:0;font-style:italic;font-weight:800;font-size:3rem;line-height:1.1;white-space:nowrap;overflow:hidden}
+#info,#file{color:#b8bec9}
+#file{height:1.4rem;overflow:hidden;white-space:nowrap}
+#pct{float:right;color:#ffd400}
+#bar{height:1.2rem;background:#2a2e36;margin:.4rem 0;overflow:hidden}
+#fill{height:100%;width:0;background-color:#fff;
+background-image:-webkit-linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%),-webkit-linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%);
+background-size:1.2rem 1.2rem;background-position:0 0,.6rem .6rem}
+</style>
+</head>
+<body>
+<div id="top"><h1 id="name">Stock Car Pro Series</h1><div id="info">Alinhando o grid</div></div>
+<div id="frame"><img class="foto" id="img" src="fundo.jpg" alt=""><div id="flash"></div><div id="cap"></div></div>
+<div id="bottom"><span id="pct"></span><div id="status">Conectando ao servidor</div><div id="bar"><div id="fill"></div></div><div id="file"></div></div>
+<audio id="music" src="musica.ogg" loop preload="auto"></audio>
+<script>
+// AJUSTE AQUI
+var BPM = 75;            // batidas por minuto da música
+var OFFSET = 0;          // segundos até a primeira batida
+// [foto, centro x, centro y, zoom, legenda, duração em batidas]
+var SHOTS=[['fundo.jpg',.5,.5,1,'',8]];
+[['1','N. Oliveira'],['2','R. Elias'],['04','J. Tanner'],['5','L. Pedro'],['06','C. Graal'],
+ ['26','D. Vasquez'],['51','L. Sacchi'],['66','A. Manoel'],['67','A. Lucas'],['84','V. Smith'],
+ ['88','G. Toledo']].forEach(function(c){
+  SHOTS.push(['carro_'+c[0]+'.jpg',.51,.56,1.25,'#'+c[0]+' '+c[1],4]);
+});
+SHOTS.push(['fundo.jpg',.507,.44,1.9,'O troféu',8]);
+
+function $(id){return document.getElementById(id);}
+var img=$('img'), music=$('music'), start=+new Date(), fw=0, fh=0, last=-1, total=0, needed=0;
+var demo=location.search.indexOf('demo')>-1;
+
+function layout(){
+  var W=window.innerWidth, H=window.innerHeight, avail=H*.72;
+  var ratio=(img.naturalWidth/img.naturalHeight)||2.37;
+  document.documentElement.style.fontSize=(H/50)+'px';
+  fw=W; fh=W/ratio;
+  if(fh>avail){fh=avail; fw=fh*ratio;}
+  var f=$('frame').style;
+  f.width=fw+'px'; f.height=fh+'px';
+  f.left=(W-fw)/2+'px'; f.top=H*.13+(avail-fh)/2+'px';
+}
+window.onresize=img.onload=layout; layout();
+
+function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
+function move(el,value){el.style.webkitTransform=value; el.style.transform=value;}
+
+var PHOTOS={'fundo.jpg':img}, shown=img, LOOP=0;
+SHOTS.forEach(function(s){
+  LOOP+=s[5];
+  if(PHOTOS[s[0]]) return;
+  var i=new Image(); i.className='foto'; i.style.display='none'; i.src=s[0];
+  $('frame').insertBefore(i,$('flash')); PHOTOS[s[0]]=i;
+});
+
+function frame(){
+  var t=(!music.paused && music.currentTime>0) ? music.currentTime-OFFSET : (+new Date()-start)/1000;
+  var beat=Math.max(0,t*BPM/60), pos=beat%LOOP, n=0;
+  while(pos>=SHOTS[n][5]){pos-=SHOTS[n][5]; n++;}
+  var s=SHOTS[n], len=s[5], el=PHOTOS[s[0]];
+  if(el!==shown){shown.style.display='none'; el.style.display='block'; shown=el;}
+  var punch=Math.pow(1-beat%1,3)*(Math.floor(beat)%4===0 ? .025 : .008);
+  var z=s[3]*(1+.07*pos/len+punch);
+  // carros entram deslizando, alternando o lado
+  var slide=len===4 ? Math.pow(Math.max(0,1-pos),3)*.08*fw*(n%2?1:-1) : 0;
+  var tx=clamp(fw/2-s[1]*fw*z+slide, fw-fw*z, 0);
+  var ty=clamp(fh/2-s[2]*fh*z, fh-fh*z, 0);
+  move(el,'translate('+tx+'px,'+ty+'px) scale('+z+')');
+  $('flash').style.opacity=pos<.5 ? .45*(1-pos*2) : 0;
+  if(n!==last){last=n; $('cap').innerHTML=s[4];}
+  move($('cap'), s[4] && pos>.25 && pos<len-.25 ? 'translateX(0)' : 'translateX(-110%)');
+  if(!total){ // sem contagem de arquivos: a faixa corre no ritmo
+    $('fill').style.width='18%';
+    $('fill').style.marginLeft=((beat/4)%1*118-18)+'%';
+  }
+  (window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(f){setTimeout(f,33);})(frame);
+}
+
+function progress(){
+  if(!total) return;
+  var p=Math.round(clamp((total-needed)/total,0,1)*100);
+  $('fill').style.marginLeft='0';
+  $('fill').style.width=p+'%';
+  $('pct').innerHTML=p+'%';
+}
+function play(){var r=music.play(); if(r && r['catch']) r['catch'](function(){});}
+
+// Funções chamadas pelo Garry's Mod
+function GameDetails(server,url,map,maxplayers,steamid,gamemode,volume){
+  $('name').textContent=server;
+  $('info').textContent='Mapa: '+map+', '+maxplayers+' vagas';
+  if(typeof volume==='number') music.volume=clamp(volume,0,1);
+}
+function SetFilesTotal(v){total=v; needed=v; progress();}
+function SetFilesNeeded(v){needed=v; progress();}
+function DownloadingFile(f){$('file').textContent=f;}
+function SetStatusChanged(s){$('status').textContent=s;}
+
+music.volume=.3; play(); frame();
+
+// Teste no navegador: index.html?demo
+// Clique para tocar; aperte T em cada batida para medir o BPM.
+if(demo){
+  GameDetails('Stock Car Pro Series','','interlagos',32,'','',.5);
+  SetFilesTotal(120);
+  var left=120, taps=[];
+  setInterval(function(){
+    left=left>0?left-1:120;
+    SetFilesNeeded(left); DownloadingFile('materials/exemplo_'+(120-left)+'.vtf');
+  },400);
+  document.onclick=play;
+  document.onkeydown=function(e){
+    if(e.keyCode!==84) return;
+    var now=music.currentTime;
+    if(taps.length && (now-taps[taps.length-1]>2 || now<taps[taps.length-1])) taps=[];
+    taps.push(now);
+    if(taps.length<8) return SetStatusChanged('Continue apertando T: '+taps.length+'/8');
+    BPM=60*(taps.length-1)/(now-taps[0]);
+    OFFSET=taps[0]%(60/BPM);
+    SetStatusChanged('BPM = '+BPM.toFixed(1)+', OFFSET = '+OFFSET.toFixed(2));
+  };
+}
+</script>
+</body>
+</html>
